@@ -216,6 +216,7 @@ type AdminTab =
   | "requests"
   | "enrollments"
   | "compositions"
+  | "arrangements"
   | "transactions"
   | "support"
   | "announcements"
@@ -228,6 +229,7 @@ const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
   requests: "Role Requests",
   enrollments: "Enrollments",
   compositions: "Compositions",
+  arrangements: "Arrangements",
   transactions: "Transactions",
   support: "Support",
   announcements: "Announcements",
@@ -1069,6 +1071,9 @@ export function AdminPanel() {
   const filteredCompositions = useMemo(() => {
     const query = compositionSearchQuery.trim().toLowerCase();
     return (compositions || []).filter((composition: any) => {
+      const categoryName = String(composition?.categories?.name || composition?.category_name || "").trim().toLowerCase();
+      if (activeTab === "arrangements" && categoryName !== "arrangements") return false;
+      if (activeTab === "compositions" && categoryName === "arrangements") return false;
       const isVerified = Boolean(composition?.is_verified);
       if (compositionVerificationFilter === "verified" && !isVerified) return false;
       if (compositionVerificationFilter === "unverified" && isVerified) return false;
@@ -1083,7 +1088,7 @@ export function AdminPanel() {
         .trim();
       return haystack.includes(query);
     });
-  }, [compositions, compositionSearchQuery, compositionVerificationFilter]);
+  }, [compositions, compositionSearchQuery, compositionVerificationFilter, activeTab]);
 
   const filteredTransactions = useMemo(() => {
     const query = transactionSearchQuery.trim().toLowerCase();
@@ -2598,6 +2603,9 @@ export function AdminPanel() {
                 <TabsTrigger value="compositions" className="flex-none px-3">
                   Compositions
                 </TabsTrigger>
+                <TabsTrigger value="arrangements" className="flex-none px-3">
+                  Arrangements
+                </TabsTrigger>
                 <TabsTrigger value="transactions" className="flex-none px-3">
                   Transactions
                 </TabsTrigger>
@@ -3606,6 +3614,15 @@ export function AdminPanel() {
         </TabsContent>
 
         {/* Compositions */}
+        <TabsContent value="arrangements" className="mt-6">
+          <Card className="mb-4">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Music className="size-5 text-primary" /> Arrangement Management</CardTitle>
+              <CardDescription>Review, verify, publish, edit, and remove arrangement listings. This view uses the same protected composition records and moderation actions.</CardDescription>
+            </CardHeader>
+          </Card>
+          {null}
+        </TabsContent>
         <TabsContent value="compositions" className="mt-6">
           <Card>
             <CardHeader>
