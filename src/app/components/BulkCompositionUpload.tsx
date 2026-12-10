@@ -183,6 +183,10 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
+        <select aria-label={`Category ${index + 1}`} className="rounded-md border border-border bg-background px-3 py-2 text-sm" value={row.categoryId || categoryId} onChange={event => updateRow(row.id, { categoryId: event.target.value })}>
+          <option value="">Choose category</option>
+          {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </select>
         <Input aria-label={`Title ${index + 1}`} value={row.title} onChange={event => updateRow(row.id, { title: event.target.value })} placeholder="Title" />
         <Input aria-label={`Language ${index + 1}`} value={row.language} onChange={event => updateRow(row.id, { language: event.target.value })} placeholder="Language" />
         <Input aria-label={`Duration ${index + 1}`} value={row.duration} onChange={event => updateRow(row.id, { duration: event.target.value })} placeholder="Duration (e.g. 3:45)" />
