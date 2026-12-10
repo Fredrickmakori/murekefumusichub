@@ -162,6 +162,12 @@ const AdminDashboard = React.lazy(() =>
   })),
 );
 
+const ArrangerDashboard = React.lazy(() =>
+  import("./pages/ArrangerDashboard").then((m) => ({
+    default: (m as any).default,
+  })),
+);
+
 const MessengerPage = React.lazy(() =>
   import("./pages/MessengerPage").then((m) => ({
     default: (m as any).MessengerPage ?? (m as any).default,
@@ -850,6 +856,7 @@ export default function App() {
                     />
                   }
                 />
+                <Route path="/arranger" element={<ArrangerDashboard />} />
                 <Route path="/enroll" element={<MusicEnrollmentPage />} />
                 <Route
                   path="/admin"
