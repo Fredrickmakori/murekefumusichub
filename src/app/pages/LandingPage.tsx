@@ -370,6 +370,47 @@ export const LandingPage = () => {
         </div>
       </section>
 
+      <section id="events" className="section-shell motion-reveal py-10">
+        <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="soft-kicker">Murekefu in the Community</span>
+            <h2 className="section-title">Events, workshops & performances</h2>
+            <p className="section-copy">
+              A dedicated place for upcoming Nairobi choral activities. Dates, start times and venues are published here once confirmed.
+            </p>
+          </div>
+          <Link to="/contact"><Button variant="outline">Enquire about an event</Button></Link>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { title: "Choral Training Workshop", kind: "Learning & development", image: 3, detail: "Group voice training, musicianship and practical rehearsal sessions." },
+            { title: "Live Choir Performance", kind: "Community performance", image: 5, detail: "A showcase of choral music, ensemble work and live performance." },
+            { title: "Composer & Arranger Showcase", kind: "Original music", image: 6, detail: "Discover new compositions, arrangements and the people behind the music." },
+          ].map((event) => (
+            <Card key={event.title} className="overflow-hidden border-border/70 bg-card/85">
+              <div className="relative aspect-[16/9] overflow-hidden bg-muted">
+                {pickImageUrl(event.image) ? <img src={pickImageUrl(event.image) || ""} alt={event.title} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}
+                <span className="absolute left-3 top-3 rounded-full border border-white/30 bg-black/65 px-3 py-1 text-xs font-semibold text-white">Schedule to be confirmed</span>
+              </div>
+              <CardContent className="space-y-3 p-5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">{event.kind}</p>
+                <h3 className="text-lg font-semibold">{event.title}</h3>
+                <p className="text-sm leading-6 text-muted-foreground">{event.detail}</p>
+                <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border/60 bg-muted/30 p-3 text-sm">
+                  <div><dt className="text-xs text-muted-foreground">Date</dt><dd className="mt-1 font-medium">To be announced</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Time</dt><dd className="mt-1 font-medium">To be announced</dd></div>
+                  <div className="col-span-2"><dt className="text-xs text-muted-foreground">Venue</dt><dd className="mt-1 font-medium">Nairobi — venue confirmation pending</dd></div>
+                </dl>
+                <a href="https://www.google.com/maps/search/?api=1&query=Nairobi%2C+Kenya" target="_blank" rel="noreferrer" className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline">View Nairobi map</a>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">
+          These are event categories for the upcoming programme, not confirmed bookings. We will add official posters, venue pins and exact start times after the event details are approved.
+        </p>
+      </section>
+
       <ShowBanner onAccept={handleAcceptPrivacy} />
 
       <section className="section-shell motion-reveal pt-10">
