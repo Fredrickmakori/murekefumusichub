@@ -373,41 +373,53 @@ export const LandingPage = () => {
       <section id="events" className="section-shell motion-reveal py-10">
         <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="soft-kicker">Murekefu in the Community</span>
-            <h2 className="section-title">Events, workshops & performances</h2>
+            <span className="soft-kicker">The Vocal Symphony · Live performances</span>
+            <h2 className="section-title">December 2026 performance schedule</h2>
             <p className="section-copy">
-              A dedicated place for upcoming Nairobi choral activities. Dates, start times and venues are published here once confirmed.
+              Join The Vocal Symphony and Murekefu Music Hub for live music across Nairobi this festive season.
             </p>
           </div>
-          <Link to="/contact"><Button variant="outline">Enquire about an event</Button></Link>
+          <Link to="/contact"><Button variant="outline">Enquire about a performance</Button></Link>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
-            { title: "Choral Training Workshop", kind: "Learning & development", image: 3, detail: "Group voice training, musicianship and practical rehearsal sessions." },
-            { title: "Live Choir Performance", kind: "Community performance", image: 5, detail: "A showcase of choral music, ensemble work and live performance." },
-            { title: "Composer & Arranger Showcase", kind: "Original music", image: 6, detail: "Discover new compositions, arrangements and the people behind the music." },
-          ].map((event) => (
-            <Card key={event.title} className="overflow-hidden border-border/70 bg-card/85">
-              <div className="relative aspect-[16/9] overflow-hidden bg-muted">
-                {pickImageUrl(event.image) ? <img src={pickImageUrl(event.image) || ""} alt={event.title} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}
-                <span className="absolute left-3 top-3 rounded-full border border-white/30 bg-black/65 px-3 py-1 text-xs font-semibold text-white">Schedule to be confirmed</span>
-              </div>
-              <CardContent className="space-y-3 p-5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-primary">{event.kind}</p>
-                <h3 className="text-lg font-semibold">{event.title}</h3>
-                <p className="text-sm leading-6 text-muted-foreground">{event.detail}</p>
-                <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border/60 bg-muted/30 p-3 text-sm">
-                  <div><dt className="text-xs text-muted-foreground">Date</dt><dd className="mt-1 font-medium">To be announced</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Time</dt><dd className="mt-1 font-medium">To be announced</dd></div>
-                  <div className="col-span-2"><dt className="text-xs text-muted-foreground">Venue</dt><dd className="mt-1 font-medium">Nairobi — venue confirmation pending</dd></div>
-                </dl>
-                <a href="https://www.google.com/maps/search/?api=1&query=Nairobi%2C+Kenya" target="_blank" rel="noreferrer" className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline">View Nairobi map</a>
-              </CardContent>
-            </Card>
-          ))}
+            { day: 5, venue: "Hyatt Place — Westlands", start: "11:00 PM", finish: "3:00 AM", map: "Hyatt Place Nairobi Westlands", tone: "from-emerald-700 to-teal-600" },
+            { day: 13, venue: "Yaya Centre", start: "12:00 PM", finish: "4:00 PM", map: "Yaya Centre Nairobi", tone: "from-rose-800 to-pink-600" },
+            { day: 18, venue: "Yaya Centre", start: "12:00 PM", finish: "4:00 PM", map: "Yaya Centre Nairobi", tone: "from-emerald-700 to-teal-600" },
+            { day: 20, venue: "1/3/6 Riverside", start: "3:00 PM", finish: "7:00 PM", map: "1/3/6 Riverside Nairobi", tone: "from-rose-800 to-pink-600" },
+            { day: 21, venue: "Yaya Centre", start: "12:00 PM", finish: "4:00 PM", map: "Yaya Centre Nairobi", tone: "from-emerald-700 to-teal-600" },
+            { day: 24, venue: "5 Senses — Kilimani", start: "5:00 PM", finish: "8:00 PM", map: "5 Senses Kilimani Nairobi", tone: "from-rose-800 to-pink-600" },
+            { day: 25, venue: "Yaya Centre", start: "12:00 PM", finish: "4:00 PM", map: "Yaya Centre Nairobi", tone: "from-emerald-700 to-teal-600" },
+          ].map((event) => {
+            const eventDate = new Date(2026, 11, event.day);
+            const isPast = eventDate < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+            return (
+              <Card key={event.day} className="overflow-hidden border-border/70 bg-card/90">
+                <div className={`flex items-center justify-between gap-3 bg-gradient-to-r ${event.tone} p-4 text-white`}>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-4xl font-black leading-none">{event.day}</span>
+                    <span className="text-sm font-bold uppercase tracking-widest">Dec</span>
+                  </div>
+                  <span className="rounded-full border border-white/35 bg-black/15 px-3 py-1 text-xs font-semibold">
+                    {isPast ? "Past performance" : "Live performance"}
+                  </span>
+                </div>
+                <CardContent className="space-y-3 p-5">
+                  <h3 className="text-lg font-semibold">{event.venue}</h3>
+                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-border/60 bg-muted/30 p-3 text-sm">
+                    <div><p className="text-xs text-muted-foreground">Date</p><p className="mt-1 font-medium">{eventDate.toLocaleDateString("en-KE", { weekday: "short", day: "numeric", month: "long", year: "numeric" })}</p></div>
+                    <div><p className="text-xs text-muted-foreground">Time</p><p className="mt-1 font-medium">{event.start} – {event.finish}{event.day === 5 ? " (next day)" : ""}</p></div>
+                  </div>
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.map)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
+                    <MapPin className="size-4" /> View venue map
+                  </a>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
         <p className="mt-4 text-xs text-muted-foreground">
-          These are event categories for the upcoming programme, not confirmed bookings. We will add official posters, venue pins and exact start times after the event details are approved.
+          Schedule and venue names transcribed from the December performance flyer. Please confirm any venue or timing changes with the organisers before travelling.
         </p>
       </section>
 
