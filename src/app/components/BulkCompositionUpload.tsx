@@ -12,7 +12,7 @@ import { Textarea } from "@/app/components/ui/textarea";
 type UploadRow = {
   id: string; file: File; title: string; description: string; language: string;
   duration: string; accompaniment: string; voiceParts: string; price: string;
-  status: "ready" | "uploading" | "saved" | "failed"; error?: string; analysisNote?: string; selected: boolean; midiFile?: File | null; coverFile?: File | null;
+  status: "ready" | "uploading" | "saved" | "failed"; error?: string; analysisNote?: string; selected: boolean; categoryId?: string; midiFile?: File | null; coverFile?: File | null;
 };
 type Category = { id: number; name: string };
 
@@ -34,6 +34,10 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
   const [sharedLanguage, setSharedLanguage] = useState("");
   const [sharedPrice, setSharedPrice] = useState("");
   const readyRows = useMemo(() => rows.filter(row => row.status === "ready" || row.status === "failed"), [rows]);
+  useEffect(() => {
+    if (!categoryId) return;
+    setRows(previous => previous.map(row => row.categoryId ? row : { ...row, categoryId }));
+  }, [categoryId]);
 
   useEffect(() => {
     let active = true;
@@ -96,7 +100,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
   };
 
   const submit = async (targetIds?: string[]) => {
-    if (!categoryId) { toast.error("Choose a category first."); return; }
+    if (!categoryId && !rows.some(row => row.categoryId)) { toast.error("Choose a category first."); return; }
     if (!rows.some(row => row.status === "ready" || row.status === "failed")) return;
     setBusy(true);
     try {
@@ -121,7 +125,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
           const midiUpload = row.midiFile ? await uploadFile(row.midiFile, { bucket: "compositions" }) : null;
           const coverUpload = row.coverFile ? await uploadFile(row.coverFile, { bucket: "thumbnails" }) : null;
           const created: any = await compositionService.create({
-            title: row.title.trim(), description: row.description.trim(), category_id: Number(categoryId),
+            title: row.title.trim(), description: row.description.trim(), category_id: Number(row.categoryId || categoryId),
             price: Math.max(0, Number(row.price || 0)), price_currency: "KES",
             pdf_url: uploaded.url, midi_url: midiUpload?.url, thumbnail_url: coverUpload?.url, duration: row.duration.trim(), language: row.language.trim(),
             accompaniment: row.accompaniment.trim(),
