@@ -2166,6 +2166,13 @@ export function AdminPanel() {
                       Compositions
                     </Button>
                     <Button
+                      className="w-full justify-start"
+                      variant={activeTab === "arrangements" ? "default" : "outline"}
+                      onClick={() => goToTabFromMobileMenu("arrangements")}
+                    >
+                      Arrangements
+                    </Button>
+                    <Button
                       className="w-full justify-between"
                       variant={activeTab === "transactions" ? "default" : "outline"}
                       onClick={() => goToTabFromMobileMenu("transactions")}
@@ -2543,6 +2550,16 @@ export function AdminPanel() {
                           className={isServiceMenuCollapsed ? "size-4" : "mr-2 size-4"}
                         />
                         {!isServiceMenuCollapsed && "Compositions"}
+                      </Button>
+                      <Button
+                        type="button"
+                        className={sideMenuButtonClass(activeTab === "arrangements")}
+                        onClick={() => setActiveTab("arrangements")}
+                      >
+                        <Music
+                          className={isServiceMenuCollapsed ? "size-4" : "mr-2 size-4"}
+                        />
+                        {!isServiceMenuCollapsed && "Arrangements"}
                       </Button>
                       <Button
                         type="button"
@@ -3619,9 +3636,9 @@ export function AdminPanel() {
             <CardHeader>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <CardTitle>All Compositions</CardTitle>
+                  <CardTitle>{activeTab === "arrangements" ? "All Arrangements" : "All Compositions"}</CardTitle>
                   <CardDescription>
-                    Manage and moderate published compositions
+                    {activeTab === "arrangements" ? "Manage, verify, publish, edit, and remove arrangement listings." : "Manage and moderate published compositions"}
                   </CardDescription>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
@@ -3632,7 +3649,7 @@ export function AdminPanel() {
                       onChange={(event) =>
                         setCompositionSearchQuery(event.target.value)
                       }
-                      placeholder="Search compositions..."
+                      placeholder={activeTab === "arrangements" ? "Search arrangements..." : "Search compositions..."}
                       className="pl-9"
                     />
                   </div>
