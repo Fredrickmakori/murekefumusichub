@@ -1762,6 +1762,35 @@ export function AdminPanel() {
     });
   }
 
+  async function toggleCompositionPublication(composition: any) {
+    const compositionId = composition?.id;
+    if (!compositionId) return toast.error("Missing composition id");
+    await runAction(`composition:publish:${compositionId}`, async () => {
+      await compositionService.update(compositionId, { is_published: !Boolean(composition.is_published) });
+      await refreshAfterCompositionRemoval();
+      toast.success(composition.is_published ? "Listing unpublished." : "Listing published.");
+    });
+  }
+
+  async function editCompositionDetails(composition: any) {
+    const title = window.prompt("Arrangement / composition title", composition?.title || "");
+    if (title === null) return;
+    const description = window.prompt("Description", composition?.description || "");
+    if (description === null) return;
+    const priceText = window.prompt("Price in KES", String(composition?.price ?? 0));
+    if (priceText === null) return;
+    const price = Number(priceText);
+    if (!title.trim() || !Number.isFinite(price) || price < 0) {
+      toast.error("Enter a title and a valid non-negative price.");
+      return;
+    }
+    await runAction(`composition:edit:${composition.id}`, async () => {
+      await compositionService.update(composition.id, { title: title.trim(), description: description.trim(), price });
+      await refreshAfterCompositionRemoval();
+      toast.success("Listing details updated.");
+    });
+  }
+
   async function verifyComposition(composition: any) {
     const compositionId = composition?.id;
     if (!compositionId) {
@@ -3743,6 +3772,9 @@ export function AdminPanel() {
                               {new Date(c.verified_at).toLocaleDateString()}
                             </span>
                           ) : null}
+                          <Badge className={c.is_published ? "bg-sky-100 text-sky-800" : "bg-slate-100 text-slate-700"}>
+                            {c.is_published ? "Published" : "Unpublished"}
+                          </Badge>
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
@@ -3758,6 +3790,13 @@ export function AdminPanel() {
                               onClick={() => viewCompositionDetails(c)}
                             >
                               <Eye className="size-4 mr-2" /> View PDF
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => editCompositionDetails(c)} disabled={isProcessing}>
+                              <Edit className="size-4 mr-2" /> Edit details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => toggleCompositionPublication(c)} disabled={isProcessing}>
+                              {c.is_published ? <EyeOff className="size-4 mr-2" /> : <Eye className="size-4 mr-2" />}
+                              {c.is_published ? "Unpublish listing" : "Publish listing"}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => reviewAndVerifyComposition(c)}
