@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Headphones,
   LayoutDashboard,
+  MapPin,
   MessageSquare,
   Music,
   Quote,
