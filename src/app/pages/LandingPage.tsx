@@ -382,6 +382,16 @@ export const LandingPage = () => {
           </div>
           <Link to="/contact"><Button variant="outline">Enquire about a performance</Button></Link>
         </div>
+        <div className="mb-6 overflow-hidden rounded-3xl border border-border/70 shadow-lg">
+          <img
+            src="https://lh3.googleusercontent.com/d/13g1gwS2KM5vHexIz8ONFgYdPyKpmE-wo=w2000"
+            alt="The Vocal Symphony and Murekefu Music Hub performers"
+            loading="lazy"
+            decoding="async"
+            className="max-h-[520px] w-full object-cover object-center"
+          />
+          <p className="bg-card/80 px-4 py-2 text-xs text-muted-foreground">The Vocal Symphony · Murekefu Music Hub live performance</p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
             { day: 5, venue: "Hyatt Place — Westlands", start: "11:00 PM", finish: "3:00 AM", map: "Hyatt Place Nairobi Westlands", tone: "from-emerald-700 to-teal-600" },
