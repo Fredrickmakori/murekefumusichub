@@ -1,0 +1,152 @@
+import { useEffect, useMemo, useState } from "react";
+import { FileUp, Loader2, Plus, Trash2, CheckCircle2, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/lib/supabase";
+import { uploadComposition } from "@/services/supabaseStorage";
+import { categoryService, compositionService } from "@/services/api";
+import { Button } from "@/app/components/ui/button";
+import { Input } from "@/app/components/ui/input";
+import { Textarea } from "@/app/components/ui/textarea";
+
+type UploadRow = {
+  id: string; file: File; title: string; description: string; language: string;
+  duration: string; accompaniment: string; voiceParts: string; price: string;
+  status: "ready" | "uploading" | "saved" | "failed"; error?: string;
+};
+type Category = { id: number; name: string };
+
+const makeRow = (file: File): UploadRow => ({
+  id: `${file.name}-${file.size}-${file.lastModified}`, file,
+  title: file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " "),
+  description: "", language: "English", duration: "", accompaniment: "A cappella",
+  voiceParts: "Soprano, Alto, Tenor, Bass", price: "0", status: "ready",
+});
+
+export function BulkCompositionUpload({ onClose, defaultCategoryName = "compositions" }: {
+  onClose: () => void; defaultCategoryName?: "arrangements" | "compositions";
+}) {
+  const [rows, setRows] = useState<UploadRow[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryId, setCategoryId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const readyRows = useMemo(() => rows.filter(row => row.status === "ready" || row.status === "failed"), [rows]);
+
+  useEffect(() => {
+    let active = true;
+    categoryService.getAll().then((data: any) => {
+      if (!active) return;
+      const allowed = (Array.isArray(data) ? data : []).filter((item: any) =>
+        ["arrangements", "compositions"].includes(String(item?.name || "").toLowerCase())
+      );
+      setCategories(allowed);
+      const match = allowed.find((item: any) => String(item.name).toLowerCase() === defaultCategoryName);
+      if (match) setCategoryId(String(match.id));
+    }).catch(() => toast.error("Could not load upload categories."));
+    return () => { active = false; };
+  }, [defaultCategoryName]);
+
+  const addFiles = (files: FileList | File[]) => {
+    const incoming = Array.from(files).filter(file => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+    if (!incoming.length) { toast.error("Choose PDF score files only."); return; }
+    setRows(previous => {
+      const existing = new Set(previous.map(row => row.id));
+      return [...previous, ...incoming.map(makeRow).filter(row => !existing.has(row.id))];
+    });
+  };
+
+  const updateRow = (id: string, patch: Partial<UploadRow>) =>
+    setRows(previous => previous.map(row => row.id === id ? { ...row, ...patch } : row));
+
+  const submit = async () => {
+    if (!categoryId) { toast.error("Choose a category first."); return; }
+    if (!rows.some(row => row.status === "ready" || row.status === "failed")) return;
+    setBusy(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const authUid = sessionData.session?.user?.id;
+      if (!authUid) throw new Error("Please sign in again before uploading.");
+      const { data: user, error: userError } = await supabase.from("users").select("id").eq("auth_uid", authUid).maybeSingle();
+      if (userError || !user) throw new Error("Your user profile could not be found.");
+      const { data: composer, error: composerError } = await supabase.from("composers").select("id").eq("user_id", user.id).single();
+      if (composerError || !composer) throw new Error("A composer profile is required to upload scores.");
+
+      const pending = rows.filter(row => row.status === "ready" || row.status === "failed");
+      for (const row of pending) {
+        updateRow(row.id, { status: "uploading", error: undefined });
+        try {
+          if (!row.title.trim() || !row.description.trim() || !row.duration.trim() || !row.language.trim() || !row.accompaniment.trim() || !row.voiceParts.trim()) {
+            throw new Error("Complete title, description, language, duration, accompaniment and voice parts.");
+          }
+          const uploaded = await uploadComposition(row.file);
+          const created: any = await compositionService.create({
+            title: row.title.trim(), description: row.description.trim(), category_id: Number(categoryId),
+            price: Math.max(0, Number(row.price || 0)), price_currency: "KES",
+            pdf_url: uploaded.url, duration: row.duration.trim(), language: row.language.trim(),
+            accompaniment: row.accompaniment.trim(),
+            voice_parts: row.voiceParts.split(",").map(part => part.trim()).filter(Boolean),
+            composer_id: composer.id,
+          });
+          const createdId = created?.id || created?.composition?.id || created?.data?.id;
+          if (createdId) await compositionService.update(String(createdId), { is_published: false });
+          updateRow(row.id, { status: "saved" });
+        } catch (error: any) {
+          updateRow(row.id, { status: "failed", error: error?.message || "Upload failed" });
+        }
+      }
+      const latest = rows.filter(row => row.status !== "saved");
+      if (!latest.length) toast.success("All score files were saved as unpublished drafts.");
+      else toast.info("Upload run finished. Review failed rows and retry them.");
+    } catch (error: any) {
+      toast.error(error?.message || "Bulk upload could not start.");
+    } finally { setBusy(false); }
+  };
+
+  return <div className="space-y-4">
+    <div className="rounded-xl border border-dashed border-primary/50 bg-primary/5 p-5 text-center"
+      onDragOver={event => { event.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={event => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files); }}
+      data-dragging={dragging}>
+      <FileUp className="mx-auto mb-2 size-8 text-primary" />
+      <p className="font-medium">Drop multiple PDF scores here</p>
+      <p className="mt-1 text-xs text-muted-foreground">Each PDF becomes a separate unpublished draft.</p>
+      <label className="mt-3 inline-flex cursor-pointer items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+        <Plus className="mr-2 size-4" /> Choose PDF files
+        <input type="file" accept=".pdf,application/pdf" multiple className="sr-only" onChange={event => { if (event.target.files) addFiles(event.target.files); event.currentTarget.value = ""; }} />
+      </label>
+    </div>
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-muted-foreground">{rows.length} file(s) selected · {rows.filter(row => row.status === "saved").length} saved</p>
+      <select className="rounded-md border border-border bg-background px-3 py-2 text-sm" value={categoryId} onChange={event => setCategoryId(event.target.value)}>
+        <option value="">Choose category</option>
+        {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+      </select>
+    </div>
+    {rows.map((row, index) => <div key={row.id} className="space-y-3 rounded-xl border border-border/70 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0"><p className="truncate text-sm font-semibold">{row.file.name}</p><p className="text-xs text-muted-foreground">{(row.file.size / 1024 / 1024).toFixed(2)} MB</p></div>
+        <div className="flex shrink-0 items-center gap-2 text-xs">
+          {row.status === "saved" ? <><CheckCircle2 className="size-4 text-emerald-600" /> Draft saved</> : row.status === "uploading" ? <><Loader2 className="size-4 animate-spin" /> Uploading</> : row.status === "failed" ? <><AlertCircle className="size-4 text-destructive" /> Failed</> : "Ready"}
+          <Button size="icon" variant="ghost" disabled={busy || row.status === "saved"} onClick={() => setRows(previous => previous.filter(item => item.id !== row.id))}><Trash2 className="size-4" /></Button>
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Input aria-label={`Title ${index + 1}`} value={row.title} onChange={event => updateRow(row.id, { title: event.target.value })} placeholder="Title" />
+        <Input aria-label={`Language ${index + 1}`} value={row.language} onChange={event => updateRow(row.id, { language: event.target.value })} placeholder="Language" />
+        <Input aria-label={`Duration ${index + 1}`} value={row.duration} onChange={event => updateRow(row.id, { duration: event.target.value })} placeholder="Duration (e.g. 3:45)" />
+        <Input aria-label={`Accompaniment ${index + 1}`} value={row.accompaniment} onChange={event => updateRow(row.id, { accompaniment: event.target.value })} placeholder="Accompaniment" />
+        <Input aria-label={`Voice parts ${index + 1}`} value={row.voiceParts} onChange={event => updateRow(row.id, { voiceParts: event.target.value })} placeholder="Voice parts, comma separated" />
+        <Input aria-label={`Price ${index + 1}`} type="number" min="0" value={row.price} onChange={event => updateRow(row.id, { price: event.target.value })} placeholder="Price (KES)" />
+      </div>
+      <Textarea value={row.description} onChange={event => updateRow(row.id, { description: event.target.value })} placeholder="Description" rows={2} />
+      {row.error ? <p className="text-xs text-destructive">{row.error}</p> : null}
+    </div>)}
+    <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
+      <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Close</Button>
+      <Button type="button" onClick={() => void submit()} disabled={busy || readyRows.length === 0 || !categoryId}>
+        {busy ? <><Loader2 className="mr-2 size-4 animate-spin" />Uploading…</> : `Upload ${readyRows.length} draft(s)`}
+      </Button>
+    </div>
+  </div>;
+}
