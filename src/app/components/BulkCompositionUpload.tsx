@@ -3,6 +3,7 @@ import { FileUp, Loader2, Plus, Trash2, CheckCircle2, AlertCircle } from "lucide
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { uploadFile } from "@/services/supabaseStorage";
+import { API_BASE_URL } from "@/lib/apiBase";
 import { categoryService, compositionService } from "@/services/api";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -11,7 +12,7 @@ import { Textarea } from "@/app/components/ui/textarea";
 type UploadRow = {
   id: string; file: File; title: string; description: string; language: string;
   duration: string; accompaniment: string; voiceParts: string; price: string;
-  status: "ready" | "uploading" | "saved" | "failed"; error?: string;
+  status: "ready" | "uploading" | "saved" | "failed"; error?: string; analysisNote?: string;
 };
 type Category = { id: number; name: string };
 
@@ -46,17 +47,51 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
     return () => { active = false; };
   }, [defaultCategoryName]);
 
+  const updateRow = (id: string, patch: Partial<UploadRow>) =>
+    setRows(previous => previous.map(row => row.id === id ? { ...row, ...patch } : row));
+
+  const analyzePdfFile = async (row: UploadRow) => {
+    try {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      const { data: current } = await supabase.auth.getSession();
+      const token = refreshed.session?.access_token || current.session?.access_token;
+      if (!token) throw new Error("Sign in again to analyze PDF metadata.");
+      const body = new FormData();
+      body.append("file", row.file);
+      const response = await fetch(`${API_BASE_URL}/compositions/analyze-pdf`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}` }, body,
+      });
+      if (!response.ok) {
+        const failure: any = await response.json().catch(() => ({}));
+        throw new Error(failure?.message || "PDF metadata analysis failed.");
+      }
+      const result = await response.json();
+      if (!result?.success || !result?.metadata) throw new Error("No metadata was detected in this PDF.");
+      const metadata = result.metadata;
+      updateRow(row.id, {
+        title: metadata.title || row.title,
+        description: metadata.description || row.description,
+        duration: metadata.duration || row.duration,
+        language: metadata.language || row.language,
+        accompaniment: Array.isArray(metadata.accompaniment) ? metadata.accompaniment.join(", ") : metadata.accompaniment || row.accompaniment,
+        voiceParts: Array.isArray(metadata.voiceParts) && metadata.voiceParts.length ? metadata.voiceParts.join(", ") : row.voiceParts,
+        analysisNote: "AI suggestions loaded — review and edit before saving.",
+      });
+    } catch (error: any) {
+      updateRow(row.id, { analysisNote: error?.message || "AI analysis unavailable; enter metadata manually." });
+    }
+  };
+
   const addFiles = (files: FileList | File[]) => {
     const incoming = Array.from(files).filter(file => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
     if (!incoming.length) { toast.error("Choose PDF score files only."); return; }
+    const additions = incoming.map(makeRow);
     setRows(previous => {
       const existing = new Set(previous.map(row => row.id));
-      return [...previous, ...incoming.map(makeRow).filter(row => !existing.has(row.id))];
+      return [...previous, ...additions.filter(row => !existing.has(row.id))];
     });
+    additions.forEach(row => { void analyzePdfFile(row); });
   };
-
-  const updateRow = (id: string, patch: Partial<UploadRow>) =>
-    setRows(previous => previous.map(row => row.id === id ? { ...row, ...patch } : row));
 
   const submit = async () => {
     if (!categoryId) { toast.error("Choose a category first."); return; }
@@ -143,6 +178,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
         <Input aria-label={`Price ${index + 1}`} type="number" min="0" value={row.price} onChange={event => updateRow(row.id, { price: event.target.value })} placeholder="Price (KES)" />
       </div>
       <Textarea value={row.description} onChange={event => updateRow(row.id, { description: event.target.value })} placeholder="Description" rows={2} />
+      {row.analysisNote ? <p className="text-xs text-muted-foreground">{row.analysisNote}</p> : null}
       {row.error ? <p className="text-xs text-destructive">{row.error}</p> : null}
     </div>)}
     <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
