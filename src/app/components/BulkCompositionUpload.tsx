@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileUp, Loader2, Plus, Trash2, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
-import { uploadComposition } from "@/services/supabaseStorage";
+import { uploadFile } from "@/services/supabaseStorage";
 import { categoryService, compositionService } from "@/services/api";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -72,13 +72,15 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
       if (composerError || !composer) throw new Error("A composer profile is required to upload scores.");
 
       const pending = rows.filter(row => row.status === "ready" || row.status === "failed");
+      let savedCount = 0;
+      let failedCount = 0;
       for (const row of pending) {
         updateRow(row.id, { status: "uploading", error: undefined });
         try {
           if (!row.title.trim() || !row.description.trim() || !row.duration.trim() || !row.language.trim() || !row.accompaniment.trim() || !row.voiceParts.trim()) {
             throw new Error("Complete title, description, language, duration, accompaniment and voice parts.");
           }
-          const uploaded = await uploadComposition(row.file);
+          const uploaded = await uploadFile(row.file, { bucket: "compositions" });
           const created: any = await compositionService.create({
             title: row.title.trim(), description: row.description.trim(), category_id: Number(categoryId),
             price: Math.max(0, Number(row.price || 0)), price_currency: "KES",
@@ -89,14 +91,15 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
           });
           const createdId = created?.id || created?.composition?.id || created?.data?.id;
           if (createdId) await compositionService.update(String(createdId), { is_published: false });
+          savedCount += 1;
           updateRow(row.id, { status: "saved" });
         } catch (error: any) {
+          failedCount += 1;
           updateRow(row.id, { status: "failed", error: error?.message || "Upload failed" });
         }
       }
-      const latest = rows.filter(row => row.status !== "saved");
-      if (!latest.length) toast.success("All score files were saved as unpublished drafts.");
-      else toast.info("Upload run finished. Review failed rows and retry them.");
+      if (failedCount === 0) toast.success(`${savedCount} score file(s) saved as unpublished drafts.`);
+      else toast.info(`${savedCount} saved; ${failedCount} failed. Review failed rows and retry them.`);
     } catch (error: any) {
       toast.error(error?.message || "Bulk upload could not start.");
     } finally { setBusy(false); }
