@@ -95,7 +95,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
     additions.forEach(row => { void analyzePdfFile(row); });
   };
 
-  const submit = async () => {
+  const submit = async (targetIds?: string[]) => {
     if (!categoryId) { toast.error("Choose a category first."); return; }
     if (!rows.some(row => row.status === "ready" || row.status === "failed")) return;
     setBusy(true);
@@ -108,7 +108,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
       const { data: composer, error: composerError } = await supabase.from("composers").select("id").eq("user_id", user.id).single();
       if (composerError || !composer) throw new Error("A composer profile is required to upload scores.");
 
-      const pending = rows.filter(row => row.status === "ready" || row.status === "failed");
+      const pending = rows.filter(row => (!targetIds || targetIds.includes(row.id)) && (row.status === "ready" || row.status === "failed"));
       let savedCount = 0;
       let failedCount = 0;
       for (const row of pending) {
@@ -174,7 +174,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2"><input type="checkbox" aria-label={`Select ${row.file.name}`} checked={row.selected} disabled={row.status === "saved"} onChange={event => updateRow(row.id, { selected: event.target.checked })} /><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.file.name}</p><p className="text-xs text-muted-foreground">{(row.file.size / 1024 / 1024).toFixed(2)} MB</p></div></div>
         <div className="flex shrink-0 items-center gap-2 text-xs">
-          {row.status === "saved" ? <><CheckCircle2 className="size-4 text-emerald-600" /> Draft saved</> : row.status === "uploading" ? <><Loader2 className="size-4 animate-spin" /> Uploading</> : row.status === "failed" ? <><AlertCircle className="size-4 text-destructive" /> Failed</> : "Ready"}
+          {row.status === "saved" ? <><CheckCircle2 className="size-4 text-emerald-600" /> Draft saved</> : row.status === "uploading" ? <><Loader2 className="size-4 animate-spin" /> Uploading</> : row.status === "failed" ? <><AlertCircle className="size-4 text-destructive" /> Failed <Button size="sm" variant="outline" disabled={busy} onClick={() => void submit([row.id])}>Retry</Button></> : "Ready"}
           <Button size="icon" variant="ghost" disabled={busy || row.status === "saved"} onClick={() => setRows(previous => previous.filter(item => item.id !== row.id))}><Trash2 className="size-4" /></Button>
         </div>
       </div>
