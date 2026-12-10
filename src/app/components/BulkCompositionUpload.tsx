@@ -172,7 +172,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
     </div>
     {rows.map((row, index) => <div key={row.id} className="space-y-3 rounded-xl border border-border/70 p-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2"><input type="checkbox" aria-label={`Select ${row.file.name}`} checked={row.selected} disabled={row.status === "saved"} onChange={event => updateRow(row.id, { selected: event.target.checked })} /><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.file.name}</p><p className="text-xs text-muted-foreground">{(row.file.size / 1024 / 1024).toFixed(2)} MB</p></div>
+        <div className="flex min-w-0 items-center gap-2"><input type="checkbox" aria-label={`Select ${row.file.name}`} checked={row.selected} disabled={row.status === "saved"} onChange={event => updateRow(row.id, { selected: event.target.checked })} /><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.file.name}</p><p className="text-xs text-muted-foreground">{(row.file.size / 1024 / 1024).toFixed(2)} MB</p></div></div>
         <div className="flex shrink-0 items-center gap-2 text-xs">
           {row.status === "saved" ? <><CheckCircle2 className="size-4 text-emerald-600" /> Draft saved</> : row.status === "uploading" ? <><Loader2 className="size-4 animate-spin" /> Uploading</> : row.status === "failed" ? <><AlertCircle className="size-4 text-destructive" /> Failed</> : "Ready"}
           <Button size="icon" variant="ghost" disabled={busy || row.status === "saved"} onClick={() => setRows(previous => previous.filter(item => item.id !== row.id))}><Trash2 className="size-4" /></Button>
