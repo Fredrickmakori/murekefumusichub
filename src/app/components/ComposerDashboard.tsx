@@ -122,6 +122,7 @@ export function ComposerDashboard() {
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const previousUploadOpen = useRef(false);
+  const previousBulkUploadOpen = useRef(false);
   const compositionsSectionRef = useRef<HTMLDivElement | null>(null);
   const [selectedComposition, setSelectedComposition] =
     useState<CompositionWithStats | null>(null);
@@ -294,6 +295,13 @@ export function ComposerDashboard() {
     }
     previousUploadOpen.current = isUploadOpen;
   }, [isUploadOpen]);
+
+  useEffect(() => {
+    if (previousBulkUploadOpen.current && !isBulkUploadOpen) {
+      fetchComposerData();
+    }
+    previousBulkUploadOpen.current = isBulkUploadOpen;
+  }, [isBulkUploadOpen]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
