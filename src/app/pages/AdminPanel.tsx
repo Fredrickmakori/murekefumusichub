@@ -1793,6 +1793,19 @@ export function AdminPanel() {
     });
   }
 
+  async function rejectComposition(composition: any) {
+    const compositionId = composition?.id;
+    if (!compositionId) return toast.error("Missing composition id");
+    const confirmed = window.confirm(`Reject and unpublish "${composition?.title || "this arrangement"}"?`);
+    if (!confirmed) return;
+    await runAction(`composition:reject:${compositionId}`, async () => {
+      await compositionService.update(compositionId, { is_published: false });
+      await adminService.unverifyComposition(compositionId);
+      await refreshAfterCompositionRemoval();
+      toast.success("Arrangement rejected and unpublished.");
+    });
+  }
+
   async function verifyComposition(composition: any) {
     const compositionId = composition?.id;
     if (!compositionId) {
@@ -3800,6 +3813,11 @@ export function AdminPanel() {
                               {c.is_published ? <EyeOff className="size-4 mr-2" /> : <Eye className="size-4 mr-2" />}
                               {c.is_published ? "Unpublish listing" : "Publish listing"}
                             </DropdownMenuItem>
+                            {activeTab === "arrangements" ? (
+                              <DropdownMenuItem className="text-amber-700" onClick={() => rejectComposition(c)} disabled={isProcessing}>
+                                <X className="mr-2 size-4" /> Reject & unpublish
+                              </DropdownMenuItem>
+                            ) : null}
                             <DropdownMenuItem
                               onClick={() => reviewAndVerifyComposition(c)}
                               disabled={isProcessing || Boolean(c.is_verified)}
