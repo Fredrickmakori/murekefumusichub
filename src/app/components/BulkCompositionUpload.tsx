@@ -200,7 +200,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
     </div>)}
     <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
       <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Close</Button>
-      <Button type="button" onClick={() => void submit()} disabled={busy || readyRows.length === 0 || !categoryId}>
+      <Button type="button" onClick={() => void submit()} disabled={busy || readyRows.length === 0 || (!categoryId && !rows.some(row => row.categoryId))}>
         {busy ? <><Loader2 className="mr-2 size-4 animate-spin" />Uploading…</> : `Upload ${readyRows.length} draft(s)`}
       </Button>
     </div>
