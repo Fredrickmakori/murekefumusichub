@@ -35,11 +35,6 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
   const [sharedPrice, setSharedPrice] = useState("");
   const readyRows = useMemo(() => rows.filter(row => row.status === "ready" || row.status === "failed"), [rows]);
   useEffect(() => {
-    if (!categoryId) return;
-    setRows(previous => previous.map(row => row.categoryId ? row : { ...row, categoryId }));
-  }, [categoryId]);
-
-  useEffect(() => {
     let active = true;
     categoryService.getAll().then((data: any) => {
       if (!active) return;
