@@ -126,7 +126,7 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
             pdf_url: uploaded.url, midi_url: midiUpload?.url, thumbnail_url: coverUpload?.url, duration: row.duration.trim(), language: row.language.trim(),
             accompaniment: row.accompaniment.trim(),
             voice_parts: row.voiceParts.split(",").map(part => part.trim()).filter(Boolean),
-            composer_id: composer.id,
+            composer_id: composer.id, is_published: false,
           });
           const createdId = created?.id || created?.composition?.id || created?.data?.id;
           if (createdId) await compositionService.update(String(createdId), { is_published: false });
