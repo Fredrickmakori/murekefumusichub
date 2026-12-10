@@ -687,7 +687,7 @@ export function AdminPanel() {
     if (activeTab === "users") {
       void fetchUsers();
     }
-    if (activeTab === "compositions") {
+    if (activeTab === "compositions" || activeTab === "arrangements") {
       void fetchCompositions(true);
     }
     if (activeTab === "transactions") {
