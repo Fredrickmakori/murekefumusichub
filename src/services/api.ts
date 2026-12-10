@@ -604,9 +604,11 @@ export const compositionService = {
     thumbnail_url?: string;
     original_link?: string;
     duration?: string;
+    language?: string;
     accompaniment?: string | string[];
     voice_parts?: string[];
     composer_id: string;
+    is_published?: boolean;
   }) {
     return await apiRequest(`/compositions`, {
       method: "POST",

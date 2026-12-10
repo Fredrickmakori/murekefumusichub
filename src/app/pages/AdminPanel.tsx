@@ -11,6 +11,8 @@ import {
   Ban,
   CheckCircle,
   Eye,
+  EyeOff,
+  Edit,
   Loader,
   Plus,
   Check,
@@ -87,7 +89,6 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { adminService } from "@/services/adminService";
 import { compositionService } from "@/services/api";
-import { Link } from "react-router-dom";
 import { PdfFieldExportMenu } from "@/app/components/PdfFieldExportMenu";
 import { supportService, type AdminThreadType } from "@/services/supportService";
 import { getOptimizedProfileImageUrl } from "@/services/profileImageService";
@@ -216,6 +217,7 @@ type AdminTab =
   | "requests"
   | "enrollments"
   | "compositions"
+  | "arrangements"
   | "transactions"
   | "support"
   | "announcements"
@@ -228,6 +230,7 @@ const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
   requests: "Role Requests",
   enrollments: "Enrollments",
   compositions: "Compositions",
+  arrangements: "Arrangements",
   transactions: "Transactions",
   support: "Support",
   announcements: "Announcements",
@@ -683,7 +686,7 @@ export function AdminPanel() {
     if (activeTab === "users") {
       void fetchUsers();
     }
-    if (activeTab === "compositions") {
+    if (activeTab === "compositions" || activeTab === "arrangements") {
       void fetchCompositions(true);
     }
     if (activeTab === "transactions") {
@@ -1069,6 +1072,9 @@ export function AdminPanel() {
   const filteredCompositions = useMemo(() => {
     const query = compositionSearchQuery.trim().toLowerCase();
     return (compositions || []).filter((composition: any) => {
+      const categoryName = String(composition?.categories?.name || composition?.category_name || "").trim().toLowerCase();
+      if (activeTab === "arrangements" && categoryName !== "arrangements") return false;
+      if (activeTab === "compositions" && categoryName === "arrangements") return false;
       const isVerified = Boolean(composition?.is_verified);
       if (compositionVerificationFilter === "verified" && !isVerified) return false;
       if (compositionVerificationFilter === "unverified" && isVerified) return false;
@@ -1083,7 +1089,7 @@ export function AdminPanel() {
         .trim();
       return haystack.includes(query);
     });
-  }, [compositions, compositionSearchQuery, compositionVerificationFilter]);
+  }, [compositions, compositionSearchQuery, compositionVerificationFilter, activeTab]);
 
   const filteredTransactions = useMemo(() => {
     const query = transactionSearchQuery.trim().toLowerCase();
@@ -1757,6 +1763,48 @@ export function AdminPanel() {
     });
   }
 
+  async function toggleCompositionPublication(composition: any) {
+    const compositionId = composition?.id;
+    if (!compositionId) return toast.error("Missing composition id");
+    await runAction(`composition:publish:${compositionId}`, async () => {
+      await compositionService.update(compositionId, { is_published: !Boolean(composition.is_published) });
+      await refreshAfterCompositionRemoval();
+      toast.success(composition.is_published ? "Listing unpublished." : "Listing published.");
+    });
+  }
+
+  async function editCompositionDetails(composition: any) {
+    const title = window.prompt("Arrangement / composition title", composition?.title || "");
+    if (title === null) return;
+    const description = window.prompt("Description", composition?.description || "");
+    if (description === null) return;
+    const priceText = window.prompt("Price in KES", String(composition?.price ?? 0));
+    if (priceText === null) return;
+    const price = Number(priceText);
+    if (!title.trim() || !Number.isFinite(price) || price < 0) {
+      toast.error("Enter a title and a valid non-negative price.");
+      return;
+    }
+    await runAction(`composition:edit:${composition.id}`, async () => {
+      await compositionService.update(composition.id, { title: title.trim(), description: description.trim(), price });
+      await refreshAfterCompositionRemoval();
+      toast.success("Listing details updated.");
+    });
+  }
+
+  async function rejectComposition(composition: any) {
+    const compositionId = composition?.id;
+    if (!compositionId) return toast.error("Missing composition id");
+    const confirmed = window.confirm(`Reject and unpublish "${composition?.title || "this arrangement"}"?`);
+    if (!confirmed) return;
+    await runAction(`composition:reject:${compositionId}`, async () => {
+      await compositionService.update(compositionId, { is_published: false });
+      await adminService.unverifyComposition(compositionId);
+      await refreshAfterCompositionRemoval();
+      toast.success("Arrangement rejected and unpublished.");
+    });
+  }
+
   async function verifyComposition(composition: any) {
     const compositionId = composition?.id;
     if (!compositionId) {
@@ -2161,6 +2209,13 @@ export function AdminPanel() {
                       Compositions
                     </Button>
                     <Button
+                      className="w-full justify-start"
+                      variant={activeTab === "arrangements" ? "default" : "outline"}
+                      onClick={() => goToTabFromMobileMenu("arrangements")}
+                    >
+                      Arrangements
+                    </Button>
+                    <Button
                       className="w-full justify-between"
                       variant={activeTab === "transactions" ? "default" : "outline"}
                       onClick={() => goToTabFromMobileMenu("transactions")}
@@ -2541,6 +2596,16 @@ export function AdminPanel() {
                       </Button>
                       <Button
                         type="button"
+                        className={sideMenuButtonClass(activeTab === "arrangements")}
+                        onClick={() => setActiveTab("arrangements")}
+                      >
+                        <Music
+                          className={isServiceMenuCollapsed ? "size-4" : "mr-2 size-4"}
+                        />
+                        {!isServiceMenuCollapsed && "Arrangements"}
+                      </Button>
+                      <Button
+                        type="button"
                         className={sideMenuButtonClass(activeTab === "transactions")}
                         onClick={() => setActiveTab("transactions")}
                       >
@@ -2597,6 +2662,9 @@ export function AdminPanel() {
                 </TabsTrigger>
                 <TabsTrigger value="compositions" className="flex-none px-3">
                   Compositions
+                </TabsTrigger>
+                <TabsTrigger value="arrangements" className="flex-none px-3">
+                  Arrangements
                 </TabsTrigger>
                 <TabsTrigger value="transactions" className="flex-none px-3">
                   Transactions
@@ -3606,14 +3674,14 @@ export function AdminPanel() {
         </TabsContent>
 
         {/* Compositions */}
-        <TabsContent value="compositions" className="mt-6">
+        <TabsContent value={activeTab === "arrangements" ? "arrangements" : "compositions"} className="mt-6">
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <CardTitle>All Compositions</CardTitle>
+                  <CardTitle>{activeTab === "arrangements" ? "All Arrangements" : "All Compositions"}</CardTitle>
                   <CardDescription>
-                    Manage and moderate published compositions
+                    {activeTab === "arrangements" ? "Manage, verify, publish, edit, and remove arrangement listings." : "Manage and moderate published compositions"}
                   </CardDescription>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
@@ -3624,7 +3692,7 @@ export function AdminPanel() {
                       onChange={(event) =>
                         setCompositionSearchQuery(event.target.value)
                       }
-                      placeholder="Search compositions..."
+                      placeholder={activeTab === "arrangements" ? "Search arrangements..." : "Search compositions..."}
                       className="pl-9"
                     />
                   </div>
@@ -3718,6 +3786,9 @@ export function AdminPanel() {
                               {new Date(c.verified_at).toLocaleDateString()}
                             </span>
                           ) : null}
+                          <Badge className={c.is_published ? "bg-sky-100 text-sky-800" : "bg-slate-100 text-slate-700"}>
+                            {c.is_published ? "Published" : "Unpublished"}
+                          </Badge>
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
@@ -3734,6 +3805,18 @@ export function AdminPanel() {
                             >
                               <Eye className="size-4 mr-2" /> View PDF
                             </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => editCompositionDetails(c)} disabled={isProcessing}>
+                              <Edit className="size-4 mr-2" /> Edit details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => toggleCompositionPublication(c)} disabled={isProcessing}>
+                              {c.is_published ? <EyeOff className="size-4 mr-2" /> : <Eye className="size-4 mr-2" />}
+                              {c.is_published ? "Unpublish listing" : "Publish listing"}
+                            </DropdownMenuItem>
+                            {activeTab === "arrangements" ? (
+                              <DropdownMenuItem className="text-amber-700" onClick={() => rejectComposition(c)} disabled={isProcessing}>
+                                <X className="mr-2 size-4" /> Reject & unpublish
+                              </DropdownMenuItem>
+                            ) : null}
                             <DropdownMenuItem
                               onClick={() => reviewAndVerifyComposition(c)}
                               disabled={isProcessing || Boolean(c.is_verified)}

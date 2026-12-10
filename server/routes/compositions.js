@@ -890,6 +890,7 @@ router.post("/", verifySupabaseToken, async (req, res) => {
       accompaniment: accompaniment || null,
       voice_parts: Array.isArray(voice_parts) ? voice_parts : null,
       composer_id: composerId,
+      is_published: false,
       created_at: new Date().toISOString(),
     };
 

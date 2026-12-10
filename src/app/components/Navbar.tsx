@@ -95,8 +95,8 @@ export function Navbar({ cart = [] }: NavbarProps) {
 
     if (roles.includes("composer")) {
       dashboards.push({
-        label: "My Arrangements",
-        path: "/composer?tab=arrangements",
+        label: "Arranger Studio",
+        path: "/arranger",
       });
       dashboards.push({
         label: "My Compositions",
