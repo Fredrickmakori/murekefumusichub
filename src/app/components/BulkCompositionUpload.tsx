@@ -12,7 +12,7 @@ import { Textarea } from "@/app/components/ui/textarea";
 type UploadRow = {
   id: string; file: File; title: string; description: string; language: string;
   duration: string; accompaniment: string; voiceParts: string; price: string;
-  status: "ready" | "uploading" | "saved" | "failed"; error?: string; analysisNote?: string;
+  status: "ready" | "uploading" | "saved" | "failed"; error?: string; analysisNote?: string; selected: boolean; midiFile?: File | null; coverFile?: File | null;
 };
 type Category = { id: number; name: string };
 
@@ -20,7 +20,7 @@ const makeRow = (file: File): UploadRow => ({
   id: `${file.name}-${file.size}-${file.lastModified}`, file,
   title: file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " "),
   description: "", language: "English", duration: "", accompaniment: "A cappella",
-  voiceParts: "Soprano, Alto, Tenor, Bass", price: "0", status: "ready",
+  voiceParts: "Soprano, Alto, Tenor, Bass", price: "0", status: "ready", selected: true, midiFile: null, coverFile: null,
 });
 
 export function BulkCompositionUpload({ onClose, defaultCategoryName = "compositions" }: {
@@ -31,6 +31,8 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
   const [categoryId, setCategoryId] = useState("");
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [sharedLanguage, setSharedLanguage] = useState("");
+  const [sharedPrice, setSharedPrice] = useState("");
   const readyRows = useMemo(() => rows.filter(row => row.status === "ready" || row.status === "failed"), [rows]);
 
   useEffect(() => {
@@ -116,10 +118,12 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
             throw new Error("Complete title, description, language, duration, accompaniment and voice parts.");
           }
           const uploaded = await uploadFile(row.file, { bucket: "compositions" });
+          const midiUpload = row.midiFile ? await uploadFile(row.midiFile, { bucket: "compositions" }) : null;
+          const coverUpload = row.coverFile ? await uploadFile(row.coverFile, { bucket: "thumbnails" }) : null;
           const created: any = await compositionService.create({
             title: row.title.trim(), description: row.description.trim(), category_id: Number(categoryId),
             price: Math.max(0, Number(row.price || 0)), price_currency: "KES",
-            pdf_url: uploaded.url, duration: row.duration.trim(), language: row.language.trim(),
+            pdf_url: uploaded.url, midi_url: midiUpload?.url, thumbnail_url: coverUpload?.url, duration: row.duration.trim(), language: row.language.trim(),
             accompaniment: row.accompaniment.trim(),
             voice_parts: row.voiceParts.split(",").map(part => part.trim()).filter(Boolean),
             composer_id: composer.id,
@@ -161,9 +165,14 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
         {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
       </select>
     </div>
+    <div className="grid gap-2 rounded-xl border border-border/70 bg-muted/20 p-3 sm:grid-cols-[1fr_1fr_auto]">
+      <Input value={sharedLanguage} onChange={event => setSharedLanguage(event.target.value)} placeholder="Shared language (optional)" />
+      <Input type="number" min="0" value={sharedPrice} onChange={event => setSharedPrice(event.target.value)} placeholder="Shared price in KES (optional)" />
+      <Button type="button" variant="outline" disabled={!rows.some(row => row.selected && row.status !== "saved")} onClick={() => setRows(previous => previous.map(row => row.selected && row.status !== "saved" ? { ...row, language: sharedLanguage || row.language, price: sharedPrice || row.price } : row))}>Apply to selected</Button>
+    </div>
     {rows.map((row, index) => <div key={row.id} className="space-y-3 rounded-xl border border-border/70 p-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0"><p className="truncate text-sm font-semibold">{row.file.name}</p><p className="text-xs text-muted-foreground">{(row.file.size / 1024 / 1024).toFixed(2)} MB</p></div>
+        <div className="flex min-w-0 items-center gap-2"><input type="checkbox" aria-label={`Select ${row.file.name}`} checked={row.selected} disabled={row.status === "saved"} onChange={event => updateRow(row.id, { selected: event.target.checked })} /><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.file.name}</p><p className="text-xs text-muted-foreground">{(row.file.size / 1024 / 1024).toFixed(2)} MB</p></div>
         <div className="flex shrink-0 items-center gap-2 text-xs">
           {row.status === "saved" ? <><CheckCircle2 className="size-4 text-emerald-600" /> Draft saved</> : row.status === "uploading" ? <><Loader2 className="size-4 animate-spin" /> Uploading</> : row.status === "failed" ? <><AlertCircle className="size-4 text-destructive" /> Failed</> : "Ready"}
           <Button size="icon" variant="ghost" disabled={busy || row.status === "saved"} onClick={() => setRows(previous => previous.filter(item => item.id !== row.id))}><Trash2 className="size-4" /></Button>
@@ -176,6 +185,10 @@ export function BulkCompositionUpload({ onClose, defaultCategoryName = "composit
         <Input aria-label={`Accompaniment ${index + 1}`} value={row.accompaniment} onChange={event => updateRow(row.id, { accompaniment: event.target.value })} placeholder="Accompaniment" />
         <Input aria-label={`Voice parts ${index + 1}`} value={row.voiceParts} onChange={event => updateRow(row.id, { voiceParts: event.target.value })} placeholder="Voice parts, comma separated" />
         <Input aria-label={`Price ${index + 1}`} type="number" min="0" value={row.price} onChange={event => updateRow(row.id, { price: event.target.value })} placeholder="Price (KES)" />
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="text-xs text-muted-foreground">Optional MIDI file<input type="file" accept=".mid,.midi,audio/midi,audio/x-midi" className="mt-1 block w-full text-sm" onChange={event => updateRow(row.id, { midiFile: event.target.files?.[0] || null })} /></label>
+        <label className="text-xs text-muted-foreground">Optional cover image<input type="file" accept="image/*" className="mt-1 block w-full text-sm" onChange={event => updateRow(row.id, { coverFile: event.target.files?.[0] || null })} /></label>
       </div>
       <Textarea value={row.description} onChange={event => updateRow(row.id, { description: event.target.value })} placeholder="Description" rows={2} />
       {row.analysisNote ? <p className="text-xs text-muted-foreground">{row.analysisNote}</p> : null}
