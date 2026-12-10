@@ -53,6 +53,7 @@ import { Badge } from "@/app/components/ui/badge";
 import { Input } from "@/app/components/ui/input";
 import { Textarea } from "@/app/components/ui/textarea";
 import { UploadComposition } from "@/app/components/UploadComposition";
+import { BulkCompositionUpload } from "@/app/components/BulkCompositionUpload";
 import { DashboardShell } from "@/app/components/DashboardShell";
 import { PdfFieldExportMenu } from "@/app/components/PdfFieldExportMenu";
 import { supabase } from "@/lib/supabase";
@@ -117,6 +118,7 @@ export function ComposerDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const previousUploadOpen = useRef(false);
@@ -692,6 +694,26 @@ export function ComposerDashboard() {
                       : undefined
                 }
                 entryLabel={entryLabel}
+              />
+            </DialogContent>
+          </Dialog>
+          <Dialog open={isBulkUploadOpen} onOpenChange={setIsBulkUploadOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" variant="outline" className="gap-2">
+                <FileDown className="size-4" />
+                Bulk PDF Upload
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[92vh] overflow-y-auto border-border/70 bg-card/95 sm:max-w-4xl">
+              <DialogHeader>
+                <DialogTitle>Bulk {entryLabel} Upload</DialogTitle>
+                <DialogDescription>
+                  Add several PDF scores, review each listing, and save them as unpublished drafts.
+                </DialogDescription>
+              </DialogHeader>
+              <BulkCompositionUpload
+                defaultCategoryName={isArrangementsView ? "arrangements" : "compositions"}
+                onClose={() => setIsBulkUploadOpen(false)}
               />
             </DialogContent>
           </Dialog>
