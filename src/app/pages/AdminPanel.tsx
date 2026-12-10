@@ -3614,16 +3614,7 @@ export function AdminPanel() {
         </TabsContent>
 
         {/* Compositions */}
-        <TabsContent value="arrangements" className="mt-6">
-          <Card className="mb-4">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Music className="size-5 text-primary" /> Arrangement Management</CardTitle>
-              <CardDescription>Review, verify, publish, edit, and remove arrangement listings. This view uses the same protected composition records and moderation actions.</CardDescription>
-            </CardHeader>
-          </Card>
-          {null}
-        </TabsContent>
-        <TabsContent value="compositions" className="mt-6">
+        <TabsContent value={activeTab === "arrangements" ? "arrangements" : "compositions"} className="mt-6">
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
