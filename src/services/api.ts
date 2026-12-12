@@ -344,8 +344,10 @@ export async function apiRequest<T>(
     throw err;
   }
 
+  const isFormDataBody =
+    typeof FormData !== "undefined" && requestOptions.body instanceof FormData;
   const baseHeaders: HeadersInit = {
-    "Content-Type": "application/json",
+    ...(isFormDataBody ? {} : { "Content-Type": "application/json" }),
     ...(requestOptions.headers || {}),
   };
 
@@ -569,6 +571,39 @@ export const compositionService = {
   async getById(id: string) {
     return await apiRequest(`/compositions/${id}`, { method: "GET" });
   },
+
+  async recognizePdfScore(file: File) {
+    if (!file || (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf")) {
+      throw new Error("Choose a PDF score to recognize.");
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      throw new Error("PDF score must be 20 MB or smaller.");
+    }
+    const formData = new FormData();
+    formData.append("file", file);
+    return await apiRequest<{
+      success: boolean;
+      status: "review_required";
+      engine: string;
+      summary: {
+        title: string | null;
+        partCount: number;
+        measureCount: number;
+        noteCount: number;
+        timeSignature: string | null;
+        tempoBpm: number | null;
+        parts: Array<{ id: string; name: string; measures: number; notes: number }>;
+      };
+      musicXml: string;
+      message: string;
+    }>("/compositions/recognize-score", {
+      method: "POST",
+      body: formData,
+      requiresAuth: true,
+      timeoutMs: 150000,
+    });
+  },
+
 
   async convertPriceToUsd(payload: {
     priceInput?: string;
