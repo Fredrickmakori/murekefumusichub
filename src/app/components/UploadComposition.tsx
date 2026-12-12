@@ -14,7 +14,8 @@ import {
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { supabase } from "@/lib/supabase";
 import { API_BASE_URL } from "@/lib/apiBase";
-import { categoryService, mediaService } from "@/services/api";
+import { categoryService, compositionService, mediaService } from "@/services/api";
+import { MusicXmlPreviewPlayer } from "@/app/components/MusicXmlPreviewPlayer";
 import {
   parseAccompanimentList,
   stringifyAccompanimentList,
@@ -124,6 +125,8 @@ export function UploadComposition({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isAnalyzingPdf, setIsAnalyzingPdf] = useState(false);
+  const [isRecognizingScore, setIsRecognizingScore] = useState(false);
+  const [recognizedMusicXml, setRecognizedMusicXml] = useState<string | null>(null);
   const [metadataMode, setMetadataMode] = useState<MetadataMode>(null);
   const [analysisAttempted, setAnalysisAttempted] = useState(false);
   const [analysisFailed, setAnalysisFailed] = useState(false);
@@ -490,10 +493,27 @@ export function UploadComposition({
     }
   };
 
+  const recognizeScore = async () => {
+    if (!pdfFile) { toast.error("Select a PDF score first"); return; }
+    try {
+      setIsRecognizingScore(true);
+      setRecognizedMusicXml(null);
+      const result = await compositionService.recognizePdfScore(pdfFile);
+      if (!result?.musicXml || result.status !== "review_required") throw new Error("Score recognition returned no MusicXML notes.");
+      setRecognizedMusicXml(result.musicXml);
+      const partNames = result.summary?.parts?.map((part: { name: string }) => part.name).join(", ");
+      toast.success(`Score recognized: ${result.summary.noteCount} notes across ${result.summary.partCount} parts${partNames ? ` (${partNames})` : ""}. Review the preview before publishing.`);
+    } catch (error) {
+      console.error("[UploadComposition] score recognition failed:", error);
+      toast.error(error instanceof Error ? error.message : "Could not recognize the score. Check that Audiveris is installed on the API server.");
+    } finally { setIsRecognizingScore(false); }
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file && file.type === "application/pdf") {
       setPdfFile(file);
+      setRecognizedMusicXml(null);
       setUploadProgress(0);
       setAnalysisAttempted(false);
       setAnalysisFailed(false);
@@ -787,7 +807,17 @@ export function UploadComposition({
         />
         {pdfFile && (
           <p className="mt-2 text-sm text-gray-600">Selected: {pdfFile.name}</p>
-        )}
+        )
+
+        {pdfFile && (
+          <div className="mt-3 space-y-3">
+            <Button type="button" variant="outline" onClick={() => void recognizeScore()} disabled={isRecognizingScore || isSubmitting}>
+              {isRecognizingScore ? <><Loader2 className="mr-2 size-4 animate-spin" />Recognizing notation...</> : "Recognize notes & create 30-second preview"}
+            </Button>
+            {recognizedMusicXml && <MusicXmlPreviewPlayer musicXml={recognizedMusicXml} previewSeconds={30} />}
+            <p className="text-xs text-muted-foreground">Optical music recognition reads the printed notation. Check the generated notes against the score before publishing.</p>
+          </div>
+        )}}
 
         {isAiMode && isAnalyzingPdf && (
           <div className="mt-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
