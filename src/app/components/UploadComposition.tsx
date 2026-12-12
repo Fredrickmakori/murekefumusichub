@@ -817,7 +817,7 @@ export function UploadComposition({
             {recognizedMusicXml && <MusicXmlPreviewPlayer musicXml={recognizedMusicXml} previewSeconds={30} />}
             <p className="text-xs text-muted-foreground">Optical music recognition reads the printed notation. Check the generated notes against the score before publishing.</p>
           </div>
-        )}}
+        )}
 
         {isAiMode && isAnalyzingPdf && (
           <div className="mt-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
