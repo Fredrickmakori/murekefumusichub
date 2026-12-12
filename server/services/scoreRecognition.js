@@ -24,22 +24,22 @@ function tagValue(xml, tag) {
 }
 
 function summarizeMusicXml(xml) {
-  const partBlocks = [...xml.matchAll(/<part\\b[^>]*id=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/part>/gi)];
+  const partBlocks = [...xml.matchAll(/<part\b[^>]*id=["']([^"']+)["'][^>]*>([\s\S]*?)<\/part>/gi)];
   const partNames = new Map(
-    [...xml.matchAll(/<score-part\\b[^>]*id=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/score-part>/gi)]
+    [...xml.matchAll(/<score-part\b[^>]*id=["']([^"']+)["'][^>]*>([\s\S]*?)<\/score-part>/gi)]
       .map((match) => [match[1], tagValue(match[2], "part-name") || match[1]]),
   );
   const parts = partBlocks.map((match) => ({
     id: match[1],
     name: partNames.get(match[1]) || match[1],
-    measures: [...match[2].matchAll(/<measure\\b/g)].length,
-    notes: [...match[2].matchAll(/<note\\b/g)].length,
+    measures: [...match[2].matchAll(/<measure\b/g)].length,
+    notes: [...match[2].matchAll(/<note\b/g)].length,
   }));
-  const firstMeasure = xml.match(/<measure\\b[^>]*>([\\s\\S]*?)<\\/measure>/i)?.[1] || "";
+  const firstMeasure = xml.match(/<measure\b[^>]*>([\s\S]*?)<\/measure>/i)?.[1] || "";
   const beats = Number(tagValue(firstMeasure, "beats"));
   const beatType = Number(tagValue(firstMeasure, "beat-type"));
-  const tempoMatch = xml.match(/<sound\\b[^>]*tempo=["']([0-9.]+)["']/i);
-  const directionTempo = xml.match(/<per-minute[^>]*>([0-9.]+)<\\/per-minute>/i);
+  const tempoMatch = xml.match(/<sound\b[^>]*tempo=["']([0-9.]+)["']/i);
+  const directionTempo = xml.match(/<per-minute[^>]*>([0-9.]+)<\/per-minute>/i);
   return {
     title: tagValue(xml, "work-title") || tagValue(xml, "movement-title"),
     partCount: parts.length,
@@ -54,10 +54,10 @@ function summarizeMusicXml(xml) {
 async function findMusicXml(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   for (const entry of entries) {
-    if (entry.isFile() && /\\.(musicxml|xml)$/i.test(entry.name)) {
+    if (entry.isFile() && /\.(musicxml|xml)$/i.test(entry.name)) {
       return path.join(directory, entry.name);
     }
-    if (entry.isFile() && /\\.mxl$/i.test(entry.name)) {
+    if (entry.isFile() && /\.mxl$/i.test(entry.name)) {
       // Compressed MusicXML is intentionally not guessed or parsed here.
       continue;
     }
@@ -111,7 +111,7 @@ export async function recognizePdfScore(buffer, options = {}) {
       throw Object.assign(new Error("Recognized MusicXML exceeds the 15 MB response limit"), { status: 413 });
     }
     const musicXml = await readFile(xmlPath, "utf8");
-    if (!/<(?:[\\w.-]+:)?score-partwise\\b/i.test(musicXml) && !/<(?:[\\w.-]+:)?score-timewise\\b/i.test(musicXml)) {
+    if (!/<(?:[\w.-]+:)?score-partwise\b/i.test(musicXml) && !/<(?:[\w.-]+:)?score-timewise\b/i.test(musicXml)) {
       throw Object.assign(new Error("Audiveris output was not valid MusicXML"), { status: 422, code: "INVALID_MUSICXML" });
     }
     return { musicXml, summary: summarizeMusicXml(musicXml), engine: "Audiveris" };
