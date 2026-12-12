@@ -3,6 +3,7 @@ import multer from "multer";
 import { PDFParse } from "pdf-parse";
 import { supabaseAdmin } from "../lib/supabaseServer.js";
 import { verifySupabaseToken } from "../middleware/verifySupabaseToken.js";
+import { recognizePdfScore } from "../services/scoreRecognition.js";
 import {
   extractCompositionStoragePath,
   refreshCompositionPdfUrl,
@@ -573,6 +574,39 @@ router.post(
   },
 );
 
+// POST /api/compositions/recognize-score
+// Runs optical music recognition on a PDF and returns MusicXML for review.
+// Kept separate from /analyze-pdf: text extraction is not notation recognition.
+router.post(
+  "/recognize-score",
+  verifySupabaseToken,
+  upload.single("file"),
+  async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "PDF file is required" });
+      if (req.file.mimetype !== "application/pdf") {
+        return res.status(400).json({ message: "Only PDF files are supported" });
+      }
+      const result = await recognizePdfScore(req.file.buffer);
+      return res.json({
+        success: true,
+        status: "review_required",
+        engine: result.engine,
+        summary: result.summary,
+        musicXml: result.musicXml,
+        message: "Review recognized notes and voice assignments before generating audio.",
+      });
+    } catch (error) {
+      const status = Number(error?.status) || 500;
+      if (status >= 500) console.error("[recognize-score] Error:", error?.message || error);
+      return res.status(status).json({
+        success: false,
+        code: error?.code || "SCORE_RECOGNITION_FAILED",
+        message: error?.message || "Failed to recognize PDF score",
+      });
+    }
+  },
+);
 // GET /api/compositions
 router.get("/", async (req, res) => {
   try {
