@@ -23,7 +23,7 @@ function tagValue(xml, tag) {
   return match ? xmlText(match[1].replace(/<[^>]+>/g, "").trim()) : null;
 }
 
-function summarizeMusicXml(xml) {
+export function summarizeMusicXml(xml) {
   const partBlocks = [...xml.matchAll(/<part\b[^>]*id=["']([^"']+)["'][^>]*>([\s\S]*?)<\/part>/gi)];
   const partNames = new Map(
     [...xml.matchAll(/<score-part\b[^>]*id=["']([^"']+)["'][^>]*>([\s\S]*?)<\/score-part>/gi)]
